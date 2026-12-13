@@ -218,7 +218,7 @@ function poof(x,y){burst(x,y,10,'puff',2.5,['#fff','#f3e8ff']);burst(x,y,8,'spar
 function say(s){toast={s,t:150}}
 
 // ---------- update
-function hurt(src){if(p.inv>0||p.lift||p.sup>0)return;const d=Math.sign(p.x+p.w/2-(src.x+src.w/2))||-p.face;p.vx=d*7;p.vy=-6;p.stun=36;p.inv=110;pet.riding=0;SFX.hurt();burst(p.x+p.w/2,p.y+10,6)}
+function hurt(src){if(p.inv>0||p.lift||p.sup>0||p.safeT>0)return;const d=Math.sign(p.x+p.w/2-(src.x+src.w/2))||-p.face;p.vx=d*7;p.vy=-6;p.stun=36;p.inv=110;pet.riding=0;SFX.hurt();burst(p.x+p.w/2,p.y+10,6)}
 function defeat(e){e.dead=1;poof(e.x+e.w/2,e.y+e.h/2);SFX.poof();part({k:'fly',x:e.x+e.w/2,y:e.y+e.h/2,vx:(rnd()-.5)*1.5,vy:-1.2,life:200,max:200,c:['#ff8cc6','#7fd3ff','#ffd23f','#b78cff'][(rnd()*4)|0]})}
 function hitBoss(){const b=boss;if(!b||b.nice||b.inv>0)return;b.hp--;b.inv=50;SFX.poof();burst(b.x+48,b.y+50,14);
  if(b.hp<=0){b.nice=1;b.mode='nice';ents=ents.filter(e=>e.type!=='ball');talk=[{who:'boss',text:'Okay, okay! I give up!',d:140},{who:'boss',text:'I was only grumpy because nobody invited me to the Star Party...',d:220},{who:'stella',text:'You can come! Everyone is invited!',d:170},{who:'boss',text:'Really?! Yay! Here is your Papa back!',d:160,end:1}]}
@@ -237,7 +237,7 @@ function step(){frame++;
  const tx=p.x+p.w/2-VW/2+p.face*60;cam.x+=(tx-cam.x)*.1;cam.x=Math.max(0,Math.min(L.w*T-VW,cam.x));
  if(talk.length&&--talk[0].d<=0){const t=talk.shift();if(t.end){cage={x:15*T,y:-120,w:80,h:100,who:'king',popped:0,t:0,vy:0,fall:1}}}}
 function upPlayer(){const q=p;
- if(q.lift){const l=q.lift;l.t++;const k=Math.min(1,l.t/(petKind==='star'?45:70)),e=1-(1-k)**2;q.x=l.x0+(l.x1-l.x0)*e;q.y=l.y0+(l.y1-l.y0)*e;q.vx=q.vy=0;if(k>=1){q.lift=null;q.inv=60}return}
+ if(q.lift){const l=q.lift;l.t++;const k=Math.min(1,l.t/(petKind==='star'?32:50)),e=1-(1-k)**2;q.x=l.x0+(l.x1-l.x0)*e;q.y=l.y0+(l.y1-l.y0)*e;q.vx=q.vy=0;if(k>=1){q.lift=null;q.safeT=50;burst(q.x+14,q.y+30,10,'spark',3);SFX.star2()}return}
  let dir=0;if(q.stun<=0)dir=(held('ArrowRight','KeyD')?1:0)-(held('ArrowLeft','KeyA')?1:0);
  if(q.stun>0){q.stun--;q.vx*=.93}else{if(dir)q.face=dir;q.vx+=(dir*(q.sup>0?5.8:pet.riding?6.4:4.6)-q.vx)*(q.onGround?.22:.12)}
  if(petKind==='kitten'&&hit('ArrowDown')&&q.stun<=0){pet.riding^=1;tone(pet.riding?700:500,.18,'triangle',.1,pet.riding?400:-200)}
@@ -255,8 +255,10 @@ function upPlayer(){const q=p;
  if(q.onGround&&!q.ride){const fy=Math.floor((q.y+q.h+2)/T);if(stand(Math.floor((q.x+2)/T),fy)&&stand(Math.floor((q.x+q.w-2)/T),fy)){q.safeX=q.x;q.safeY=q.y}}
  if(air&&q.onGround)burst(q.x+14,q.y+46,3,'puff',1.2,['#fff']);
  if(q.onGround&&Math.abs(q.vx)>.5)q.walk+=Math.abs(q.vx)*.09;
- if(q.inv>0)q.inv--;if(q.sup>0){q.sup--;if(frame%3==0)part({x:q.x+14,y:q.y+10+rnd()*36,c:`hsl(${frame*8%360},90%,70%)`,life:30,max:30})}
- if(q.y>ROWS*T+30){q.lift={t:0,x0:q.x,y0:ROWS*T+50,x1:q.safeX,y1:q.safeY-6};q.stun=0;SFX.cloud();say(petKind==='star'?'Twinkle caught you!':'Whoosh! A friendly cloud caught you!')}}
+ if(q.inv>0)q.inv--;if(q.safeT>0)q.safeT--;if(q.sup>0){q.sup--;if(frame%3==0)part({x:q.x+14,y:q.y+10+rnd()*36,c:`hsl(${frame*8%360},90%,70%)`,life:30,max:30})}
+ if(q.y>ROWS*T+30){const d=Math.sign(q.x-q.safeX)||q.face,fy=Math.floor((q.safeY+q.h+2)/T);let lx=q.safeX;
+  for(let k=3;k>0;k--){const cx=q.safeX-d*k*T,a=Math.floor((cx+2)/T),b=Math.floor((cx+q.w-2)/T);let ok=cx>0;for(let t=a;t<=b&&ok;t++){if(!stand(t,fy))ok=false;for(let r=Math.floor(q.safeY/T);r<fy;r++)if(solid(t,r))ok=false}if(ok){lx=cx;break}}
+  q.face=d;q.lift={t:0,x0:q.x,y0:ROWS*T+50,x1:lx,y1:q.safeY-6};q.stun=0;q.inv=0;q.vx=0;SFX.cloud();say(petKind==='star'?'Twinkle caught you!':'Whoosh! A friendly cloud caught you!')}}
 function upPet(){const tx0=p.x+14-p.face*34;
  if(petKind==='kitten'){if(pet.riding||p.lift){pet.x=p.x+14;pet.y=p.y+46}else{pet.x+=(tx0-pet.x)*.12;pet.y+=(p.y+46-pet.y)*.2}return}
  pet.x+=(tx0-pet.x)*.1;pet.y+=(p.y-8+Math.sin(frame*.08)*6-pet.y)*.1;
