@@ -29,10 +29,11 @@ p{text-align:center;margin:14px 0 0}
 <div><kbd>←</kbd><kbd>→</kbd> walk</div>
 <div><kbd>↑</kbd> jump, again in the air for a star jump</div>
 <div><kbd>Space</kbd> star magic</div>
+<div><kbd>↓</kbd> ride Mittens the kitten</div>
 <div><kbd>P</kbd> pause</div>
 <div><kbd>M</kbd> sound</div>
 </div>
-<p>Click the game first, then press Space to start.</p>
+<p>Click the game first, pick a pet with ← →, then press Space to start.</p>
 <script>
 {
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
@@ -148,6 +149,9 @@ function mk(w,o){const L=Object.assign({w,cage:null,g:[],ents:[],items:[],signs:
   mover(x,y,n,range){L.ents.push({type:'mover',tx:x,ty:y,n,range});return L},
   goal(x,who){L.cage={tx:x,who};return L}});
  return L}
+const PETS={kitten:{name:'Mittens',powers:['Press ↓ to ride Mittens and run fast!','Mittens grew! Riding jumps higher now!','Mittens grew! Riding bonks baddies away!','Mittens is all grown up and super speedy!']},
+ star:{name:'Twinkle',powers:['Twinkle catches you if you fall!','Twinkle grew! Twinkle pulls in nearby stars!','Twinkle grew! Twinkle zaps baddies too!','Twinkle is all grown up and zaps the wizard!']}};
+const petScale=()=>[.7,.85,1,1.15][lvl];
 const NAMES={pip:'little brother Pip',lulu:'baby sister Lulu',queen:'Queen Mama',king:'King Papa'};
 const LEVELS=[
  ()=>mk(100,{theme:'garden',name:'The Royal Garden'})
@@ -178,7 +182,7 @@ const LEVELS=[
 ];
 
 // ---------- state
-let state='title',lvl=0,L,p,cam={x:0},ents=[],items=[],shots=[],parts=[],stars=0,rescued=[],frame=0,introT=0,rescueT=0,endT=0,paused=false,toast=null,boss=null,cage=null,talk=[],bg,spr,bump=null;
+let petKind='kitten',pet={x:0,y:0,riding:0,zap:0},state='title',lvl=0,L,p,cam={x:0},ents=[],items=[],shots=[],parts=[],stars=0,rescued=[],frame=0,introT=0,rescueT=0,endT=0,paused=false,toast=null,boss=null,cage=null,talk=[],bg,spr,bump=null;
 const BG={};const getBG=n=>BG[n]||(BG[n]=makeBG(n));
 function loadLevel(i){lvl=i;L=LEVELS[i]();L.th=THEMES[L.theme];spr=tileSprites(L.th);bg=getBG(L.theme);
  p={x:L.start*T,y:10*T-46,w:28,h:46,vx:0,vy:0,face:1,onGround:true,coyote:0,jbuf:0,airJ:1,stun:0,inv:0,sup:0,cd:0,walk:0,wand:0,safeX:L.start*T,safeY:10*T-46,lift:null};
@@ -186,7 +190,7 @@ function loadLevel(i){lvl=i;L=LEVELS[i]();L.th=THEMES[L.theme];spr=tileSprites(L
  cage=L.cage?{x:L.cage.tx*T,y:10*T-100,w:80,h:100,who:L.cage.who,popped:0,t:0,vy:0}:null;
  if(L.boss){boss={x:12*T,y:200,w:96,h:112,hp:6,t:0,mode:'float',mt:-120,inv:0,dir:-1,say:'',sayT:0,nice:0};
   talk=[{who:'boss',text:"Hee hee! I'm Grumbleton, and I took the King!",d:170},{who:'boss',text:'No sparkles allowed in MY tower!',d:140}]}
- cam.x=0;state='intro';introT=0}
+ pet={x:p.x-20,y:p.y+46,riding:0,zap:60};cam.x=0;state='intro';introT=0}
 function spawn(d){const r=rnd()*100;switch(d.type){
  case'gloomy':return{type:'gloomy',x:d.tx*T+4,y:(d.ty+1)*T-36,w:40,h:36,vx:-1,vy:0,t:r};
  case'bat':return{type:'bat',x0:d.tx*T,y0:d.ty*T,x:d.tx*T,y:d.ty*T,w:40,h:30,t:r};
@@ -214,7 +218,7 @@ function poof(x,y){burst(x,y,10,'puff',2.5,['#fff','#f3e8ff']);burst(x,y,8,'spar
 function say(s){toast={s,t:150}}
 
 // ---------- update
-function hurt(src){if(p.inv>0||p.lift||p.sup>0)return;const d=Math.sign(p.x+p.w/2-(src.x+src.w/2))||-p.face;p.vx=d*7;p.vy=-6;p.stun=36;p.inv=110;SFX.hurt();burst(p.x+p.w/2,p.y+10,6)}
+function hurt(src){if(p.inv>0||p.lift||p.sup>0)return;const d=Math.sign(p.x+p.w/2-(src.x+src.w/2))||-p.face;p.vx=d*7;p.vy=-6;p.stun=36;p.inv=110;pet.riding=0;SFX.hurt();burst(p.x+p.w/2,p.y+10,6)}
 function defeat(e){e.dead=1;poof(e.x+e.w/2,e.y+e.h/2);SFX.poof();part({k:'fly',x:e.x+e.w/2,y:e.y+e.h/2,vx:(rnd()-.5)*1.5,vy:-1.2,life:200,max:200,c:['#ff8cc6','#7fd3ff','#ffd23f','#b78cff'][(rnd()*4)|0]})}
 function hitBoss(){const b=boss;if(!b||b.nice||b.inv>0)return;b.hp--;b.inv=50;SFX.poof();burst(b.x+48,b.y+50,14);
  if(b.hp<=0){b.nice=1;b.mode='nice';ents=ents.filter(e=>e.type!=='ball');talk=[{who:'boss',text:'Okay, okay! I give up!',d:140},{who:'boss',text:'I was only grumpy because nobody invited me to the Star Party...',d:220},{who:'stella',text:'You can come! Everyone is invited!',d:170},{who:'boss',text:'Really?! Yay! Here is your Papa back!',d:160,end:1}]}
@@ -222,23 +226,24 @@ function hitBoss(){const b=boss;if(!b||b.nice||b.inv>0)return;b.hp--;b.inv=50;SF
 function step(){frame++;
  if(hit('KeyM')){muted=!muted;say(muted?'Sound off':'Sound on')}
  if(toast&&--toast.t<=0)toast=null;
- if(state==='title'){if(hit('Space','Enter','ArrowUp')){stars=0;rescued=[];musicOn=true;loadLevel(0)}return}
+ if(state==='title'){if(hit('ArrowLeft','KeyA'))petKind='kitten';if(hit('ArrowRight','KeyD'))petKind='star';if(hit('Space','Enter','ArrowUp')){stars=0;rescued=[];musicOn=true;loadLevel(0)}return}
  if(state==='end'){endT++;if(frame%3==0)part({k:'conf',x:rnd()*VW,y:-10,vx:(rnd()-.5),vy:2+rnd()*2,life:300,max:300,c:[GOLD,'#ff8cc6','#7fd3ff','#b78cff'][(rnd()*4)|0]});upParts();if(endT>90&&hit('Space','Enter'))state='title';return}
  if(state==='intro'){introT++;if(introT>170||(introT>25&&hit('Space','ArrowUp','Enter')))state='play';return}
  if(hit('KeyP'))paused=!paused;if(paused)return;
  if(state==='rescue'){rescueT++;cage.t++;p.vx*=.8;p.vy=Math.min(p.vy+G,14);moveX(p);moveY(p);if(rescueT%10==0)part({k:'heart',x:cage.x+40+(rnd()-.5)*60,y:cage.y+30,vy:-1.2,life:60,max:60,s:14,c:'#ff5fa8'});upParts();
   if(rescueT>220){if(lvl<LEVELS.length-1)loadLevel(lvl+1);else{state='end';endT=0;parts=[]}}return}
  for(const m of ents)if(m.type==='mover'){const ox=m.x;m.x+=m.vx;if(m.x<m.x0||m.x>m.x1)m.vx=-m.vx;m.dx=m.x-ox;if(p.ride===m)p.x+=m.dx}
- upPlayer();upEnts();upShots();upItems();upBoss();upCage();upParts();
+ upPlayer();upPet();upEnts();upShots();upItems();upBoss();upCage();upParts();
  const tx=p.x+p.w/2-VW/2+p.face*60;cam.x+=(tx-cam.x)*.1;cam.x=Math.max(0,Math.min(L.w*T-VW,cam.x));
  if(talk.length&&--talk[0].d<=0){const t=talk.shift();if(t.end){cage={x:15*T,y:-120,w:80,h:100,who:'king',popped:0,t:0,vy:0,fall:1}}}}
 function upPlayer(){const q=p;
- if(q.lift){const l=q.lift;l.t++;const k=Math.min(1,l.t/70),e=1-(1-k)**2;q.x=l.x0+(l.x1-l.x0)*e;q.y=l.y0+(l.y1-l.y0)*e;q.vx=q.vy=0;if(k>=1){q.lift=null;q.inv=60}return}
+ if(q.lift){const l=q.lift;l.t++;const k=Math.min(1,l.t/(petKind==='star'?45:70)),e=1-(1-k)**2;q.x=l.x0+(l.x1-l.x0)*e;q.y=l.y0+(l.y1-l.y0)*e;q.vx=q.vy=0;if(k>=1){q.lift=null;q.inv=60}return}
  let dir=0;if(q.stun<=0)dir=(held('ArrowRight','KeyD')?1:0)-(held('ArrowLeft','KeyA')?1:0);
- if(q.stun>0){q.stun--;q.vx*=.93}else{if(dir)q.face=dir;q.vx+=(dir*(q.sup>0?5.8:4.6)-q.vx)*(q.onGround?.22:.12)}
+ if(q.stun>0){q.stun--;q.vx*=.93}else{if(dir)q.face=dir;q.vx+=(dir*(q.sup>0?5.8:pet.riding?6.4:4.6)-q.vx)*(q.onGround?.22:.12)}
+ if(petKind==='kitten'&&hit('ArrowDown')&&q.stun<=0){pet.riding^=1;tone(pet.riding?700:500,.18,'triangle',.1,pet.riding?400:-200)}
  if(hit('ArrowUp','KeyW','KeyZ'))q.jbuf=8;else if(q.jbuf>0)q.jbuf--;
  if(q.onGround){q.coyote=7;q.airJ=1}else if(q.coyote>0)q.coyote--;
- if(q.jbuf>0&&q.stun<=0){if(q.coyote>0){q.vy=-12.8;q.coyote=0;q.jbuf=0;SFX.jump();burst(q.x+14,q.y+46,4,'puff',1.5,['#fff'])}
+ if(q.jbuf>0&&q.stun<=0){if(q.coyote>0){q.vy=pet.riding&&lvl>=1?-14.8:-12.8;q.coyote=0;q.jbuf=0;SFX.jump();burst(q.x+14,q.y+46,4,'puff',1.5,['#fff'])}
   else if(q.airJ>0){q.vy=-11.4;q.airJ=0;q.jbuf=0;SFX.star2();burst(q.x+14,q.y+40,12,'spark',3.5)}}
  if(!held('ArrowUp','KeyW','KeyZ')&&q.vy<-3&&!q.boing)q.vy+=.9;
  q.vy=Math.min(q.vy+G,14);if(q.vy>=0)q.boing=0;
@@ -251,7 +256,14 @@ function upPlayer(){const q=p;
  if(air&&q.onGround)burst(q.x+14,q.y+46,3,'puff',1.2,['#fff']);
  if(q.onGround&&Math.abs(q.vx)>.5)q.walk+=Math.abs(q.vx)*.09;
  if(q.inv>0)q.inv--;if(q.sup>0){q.sup--;if(frame%3==0)part({x:q.x+14,y:q.y+10+rnd()*36,c:`hsl(${frame*8%360},90%,70%)`,life:30,max:30})}
- if(q.y>ROWS*T+30){q.lift={t:0,x0:q.x,y0:ROWS*T+50,x1:q.safeX,y1:q.safeY-6};q.stun=0;SFX.cloud();say('Whoosh! A friendly cloud caught you!')}}
+ if(q.y>ROWS*T+30){q.lift={t:0,x0:q.x,y0:ROWS*T+50,x1:q.safeX,y1:q.safeY-6};q.stun=0;SFX.cloud();say(petKind==='star'?'Twinkle caught you!':'Whoosh! A friendly cloud caught you!')}}
+function upPet(){const tx0=p.x+14-p.face*34;
+ if(petKind==='kitten'){if(pet.riding||p.lift){pet.x=p.x+14;pet.y=p.y+46}else{pet.x+=(tx0-pet.x)*.12;pet.y+=(p.y+46-pet.y)*.2}return}
+ pet.x+=(tx0-pet.x)*.1;pet.y+=(p.y-8+Math.sin(frame*.08)*6-pet.y)*.1;
+ if(lvl>=1)for(const it of items){if(it.got||it.k!=='star')continue;const dx=p.x+14-it.x,dy=p.y+23-it.y,d=Math.hypot(dx,dy);if(d<160){it.x+=dx/d*5;it.y+=dy/d*5}}
+ if(lvl>=2&&--pet.zap<=0){let best=null,bd=280;for(const e of ents)if('gloomy bat jelly ball'.includes(e.type)){const d=Math.hypot(e.x+e.w/2-pet.x,e.y+e.h/2-pet.y);if(d<bd){bd=d;best=e}}
+  if(!best&&boss&&!boss.nice&&Math.hypot(boss.x+48-pet.x,boss.y+56-pet.y)<500)best=boss;
+  if(best){const dx=best.x+best.w/2-pet.x,dy=best.y+best.h/2-pet.y,d=Math.hypot(dx,dy)||1;shots.push({x:pet.x-10,y:pet.y-10,w:20,h:20,vx:dx/d*8,vy:dy/d*8,life:60,r:0});SFX.blast();pet.zap=110}else pet.zap=20}}
 function upEnts(){for(const e of ents){e.t=(e.t||0)+1;
  if(e.type==='gloomy'){e.vy=Math.min(e.vy+G,14);moveX(e);if(e.hitWall)e.vx=-e.vx||1;moveY(e);if(e.onGround){const fx=e.vx>0?e.x+e.w+2:e.x-2;if(!stand(Math.floor(fx/T),Math.floor((e.y+e.h+4)/T)))e.vx=-e.vx}}
  else if(e.type==='bat'){e.x=e.x0+Math.sin(e.t*.018)*100;e.y=e.y0+Math.sin(e.t*.06)*22}
@@ -260,9 +272,9 @@ function upEnts(){for(const e of ents){e.t=(e.t||0)+1;
  else if(e.type==='spring'){if(e.sq>0)e.sq--;if(p.vy>0&&overlap(p,e,2)&&p.y+p.h-p.vy<=e.y+8){p.vy=-17.5;p.boing=1;p.airJ=1;e.sq=12;SFX.boing()}continue}
  else continue;
  if(e.dead||p.lift||!overlap(p,e,5))continue;
- if(p.sup>0)defeat(e);else if(p.vy>1&&p.y+p.h-e.y<22){defeat(e);p.vy=held('ArrowUp','KeyW','KeyZ')?-12:-8.5;p.airJ=1}else hurt(e)}
+ if(p.sup>0||(pet.riding&&lvl>=2))defeat(e);else if(p.vy>1&&p.y+p.h-e.y<22){defeat(e);p.vy=held('ArrowUp','KeyW','KeyZ')?-12:-8.5;p.airJ=1}else hurt(e)}
  ents=ents.filter(e=>!e.dead)}
-function upShots(){for(const s of shots){s.x+=s.vx;s.r+=.3;s.life--;if(frame%2==0)part({x:s.x+10,y:s.y+10,life:16,max:16,s:3});
+function upShots(){for(const s of shots){s.x+=s.vx;s.y+=s.vy||0;s.r+=.3;s.life--;if(frame%2==0)part({x:s.x+10,y:s.y+10,life:16,max:16,s:3});
  if(solid(Math.floor((s.x+10)/T),Math.floor((s.y+10)/T))){s.life=0;burst(s.x+10,s.y+10,5)}
  for(const e of ents)if(!e.dead&&'gloomy bat jelly ball'.includes(e.type)&&overlap(s,e,0)){defeat(e);s.life=0;break}
  if(boss&&!boss.nice&&s.life>0&&overlap(s,boss,8)){hitBoss();s.life=0}}
@@ -343,6 +355,17 @@ function drawBoss(){const b=boss;if(!b)return;const cx=Math.round(b.x+48-cam.x),
 function drawCage(){const c=cage;if(!c)return;const cx=c.x+40-cam.x,cy=c.y+50+(c.popped?0:Math.sin(c.t*.05)*4);
  if(!c.popped){drawRoyal(c.who,cx,cy+28,0,c.t);X.beginPath();X.arc(cx,cy,52,0,7);X.fillStyle='rgba(200,170,255,.3)';X.fill();X.lineWidth=3;X.strokeStyle='#b89cf0';X.stroke();X.lineWidth=5;X.strokeStyle='rgba(255,255,255,.8)';X.beginPath();X.arc(cx,cy,40,3.6,4.4);X.stroke();if(c.t%120<70)bubble('Help!',cx,cy-56)}
  else drawRoyal(c.who,cx,c.y+100,1,c.t)}
+function drawPet(kind,x,y,f,s,riding){X.save();X.translate(x,y);X.scale(f*s,s);X.lineCap=X.lineJoin='round';
+ if(kind==='kitten'){const b=riding?0:Math.abs(Math.sin(frame*.2))*3;X.translate(0,-b);
+  X.beginPath();X.moveTo(-14,-10);X.quadraticCurveTo(-30,-14,-24,-30);X.lineWidth=8;X.strokeStyle=INK;X.stroke();X.lineWidth=4.5;X.strokeStyle='#ffb46b';X.stroke();
+  for(const lx of[-10,-3,6,13])ell(lx,-3,3.5,4,'#ffb46b',2);
+  ell(0,-12,17,10,'#ffb46b');ell(2,-8,9,4,'#ffe2c4',0);X.strokeStyle='#e8893a';X.lineWidth=2.5;X.beginPath();X.moveTo(-8,-21);X.lineTo(-6,-14);X.moveTo(-2,-22);X.lineTo(0,-15);X.stroke();
+  for(const ex of[[5,8,13],[15,20,22]]){X.beginPath();X.moveTo(ex[0],-31);X.lineTo(ex[1],-43);X.lineTo(ex[2],-31);X.closePath();fs('#ffb46b')}
+  circ(13,-26,11,'#ffb46b');ell(9,-27,1.8,2.6,INK,0);ell(17,-27,1.8,2.6,INK,0);circ(13,-23,1.6,'#ff7a9c',0);circ(6,-22,2,'rgba(255,120,160,.5)',0);circ(20,-22,2,'rgba(255,120,160,.5)',0);
+  X.strokeStyle=INK;X.lineWidth=1.2;X.beginPath();X.moveTo(18,-22);X.lineTo(27,-24);X.moveTo(18,-21);X.lineTo(27,-19);X.stroke()}
+ else{X.fillStyle='rgba(255,247,168,.35)';X.beginPath();X.arc(0,0,24,0,7);X.fill();star(0,0,17,Math.sin(frame*.05)*.15,'#fff27a',2.5);
+  ell(-4,-1,1.8,2.6,INK,0);ell(4,-1,1.8,2.6,INK,0);circ(-7,3,2,'rgba(255,120,160,.6)',0);circ(7,3,2,'rgba(255,120,160,.6)',0);X.beginPath();X.arc(0,2,2.5,.15*Math.PI,.85*Math.PI);X.lineWidth=1.8;X.strokeStyle=INK;X.stroke()}
+ X.restore()}
 function drawPart(q){const x=q.x-cam.x,a=Math.max(0,q.life/q.max);X.globalAlpha=Math.min(1,a*1.5);
  if(q.k==='spark')star(x,q.y,q.s,q.rot,q.c,0);
  else if(q.k==='puff'){X.beginPath();X.arc(x,q.y,q.s,0,7);X.fillStyle=q.c;X.fill()}
@@ -367,8 +390,11 @@ function drawWorld(){drawBG();const x0=Math.max(0,Math.floor(cam.x/T)),x1=Math.m
  drawCage();drawBoss();
  if(!(p.inv>0&&p.inv%8<4&&!p.lift)){const px=p.x+14-cam.x,py=p.y+46;
   if(p.sup>0){X.fillStyle=`hsla(${frame*8%360},90%,75%,.45)`;X.beginPath();X.arc(px,py-28,38,0,7);X.fill()}
-  if(p.lift){X.fillStyle='#fff';[[-22,6,16],[0,2,20],[22,6,16]].forEach(([a,b,r])=>{X.beginPath();X.arc(px+a,py+b,r,0,7);X.fill()})}
-  drawPrincess(px,py,{face:p.face,walk:p.walk,moving:p.onGround&&Math.abs(p.vx)>.5,air:!p.onGround,stun:p.stun>0,wand:p.wand>0});
+  const ps=petScale(),rid=pet.riding&&!p.lift;
+  if(p.lift){if(petKind==='star')drawPet('star',px,py+10,1,1.4);else{X.fillStyle='#fff';[[-22,6,16],[0,2,20],[22,6,16]].forEach(([a,b,r])=>{X.beginPath();X.arc(px+a,py+b,r,0,7);X.fill()})}}
+  else if(rid)drawPet('kitten',px,py+2,p.face,ps*1.4,1);
+  else drawPet(petKind,pet.x-cam.x,pet.y,p.face,ps);
+  drawPrincess(px,rid?py-16*ps:py,{face:p.face,walk:p.walk,moving:p.onGround&&Math.abs(p.vx)>.5,air:!p.onGround,stun:p.stun>0,wand:p.wand>0});
   if(p.stun>0)for(let i=0;i<3;i++){const a=frame*.15+i*2.1;star(px+Math.cos(a)*16,py-70+Math.sin(a)*5,6,0,GOLD,1.5)}}
  for(const s of shots){star(s.x+10-cam.x,s.y+10,12,s.r,'#fff7a8',2.5)}
  for(const q of parts)drawPart(q);
@@ -387,17 +413,19 @@ function render(){X=ctx;X.lineCap=X.lineJoin='round';
   txt('Princess Stella',VW/2,120,64,'#ff5fa8');txt('and the Starry Palace',VW/2,180,40,GOLD);
   rr(VW/2-280,225,560,92,20);fs('rgba(255,255,255,.88)',3);X.fillStyle=INK;X.textAlign='center';X.font=`600 19px ${FONT}`;
   ['Grumbleton the grumpy wizard trapped Stella’s','family in magic bubbles! Use your star powers','to save them all.'].forEach((l,i)=>X.fillText(l,VW/2,248+i*24));
-  if(frame%60<42)txt('Press SPACE to start!',VW/2,370,34,'#fff');return}
+  if(frame%60<42)txt('Press SPACE to start!',VW/2,350,34,'#fff');
+  txt('Pick your pet with ← →',VW/2,395,20,'#fff');
+  [['kitten',420],['star',540]].forEach(([k,x])=>{if(k===petKind){rr(x-50,412,100,66,14);fs('rgba(255,255,255,.75)',3)}drawPet(k,x,k==='star'?440:474,1,k===petKind?1:.8);txt(PETS[k].name,x,k==='star'?468:420,15,INK,null)});return}
  if(state==='end'){bg=getBG('tower');cam.x=0;drawBG();for(let x=0;x<20;x++){X.drawImage(spr.top,x*T,480);X.drawImage(spr.mid,x*T,528)}
-  ['queen','king','pip','lulu'].forEach((k,i)=>drawRoyal(k,250+i*90,480,1,frame+i*10));drawPrincess(640,480-Math.abs(Math.sin(frame*.15))*12,{face:-1,walk:0});
+  ['queen','king','pip','lulu'].forEach((k,i)=>drawRoyal(k,250+i*90,480,1,frame+i*10));drawPrincess(640,480-Math.abs(Math.sin(frame*.15))*12,{face:-1,walk:0});drawPet(petKind,600,petKind==='star'?400:480,1,1.15);
   boss={x:690,y:368,w:96,h:112,nice:1,inv:0,sayT:0};drawBoss();boss=null;
   for(const q of parts)drawPart(q);
   txt('Hooray! The palace is saved!',VW/2,110,48,'#ff8cc6');txt('You found '+stars+' stars!',VW/2,170,32,GOLD);txt('Everyone is going to the Star Party!',VW/2,215,26,'#fff');
   if(endT>90&&frame%60<42)txt('Press SPACE to play again',VW/2,290,28,'#fff');return}
  drawWorld();drawHUD();
- if(state==='intro'){panel(260);txt('Level '+(lvl+1),VW/2,VH/2-90,26,'#a08cc8',null);txt(L.name,VW/2,VH/2-50,44,'#ff5fa8');
+ if(state==='intro'){panel(300);txt(PETS[petKind].powers[lvl],VW/2,VH/2+42,20,'#a08cc8',null);drawPet(petKind,VW/2+70,VH/2+128,-1,petScale());txt('Level '+(lvl+1),VW/2,VH/2-90,26,'#a08cc8',null);txt(L.name,VW/2,VH/2-50,44,'#ff5fa8');
   if(L.boss)txt('Stop Grumbleton and save King Papa!',VW/2,VH/2+5,26,INK,null);else txt('Save '+NAMES[L.cage.who]+'!',VW/2,VH/2+5,26,INK,null);
-  drawRoyal(L.boss?'king':L.cage.who,VW/2,VH/2+100,0)}
+  drawRoyal(L.boss?'king':L.cage.who,VW/2-20,VH/2+130,0)}
  if(state==='rescue'&&rescueT>30){txt('Yay! You saved '+NAMES[cage.who]+'!',VW/2,150,40,'#ff8cc6')}
  if(paused){panel(140);txt('Paused',VW/2,VH/2-16,44,'#ff5fa8');txt('Press P to keep playing',VW/2,VH/2+30,22,INK,null)}}
 let last=performance.now(),acc=0;
